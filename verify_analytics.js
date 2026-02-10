@@ -1,5 +1,5 @@
 
-const BASE_URL = 'https://betting-i8vggr2s5-stanley-maina-mbuguas-projects.vercel.app';
+const BASE_URL = 'https://vetting-in1owi6oj-stanley-maina-mbuguas-projects.vercel.app';
 
 async function test() {
   console.log("1. Simulate Visit...");

@@ -78,89 +78,7 @@ export default function AdminDashboard() {
   const isUp = parseFloat(trend) >= 0;
 
   return (
-    <>
-      <style jsx global>{`
-        :root {
-          --bg: #020b08;
-          --card: #06281a;
-          --accent: #33ff99;
-          --muted: #8fbfb0;
-        }
-
-        body {
-          margin: 0;
-          background: linear-gradient(135deg, #02130c, #000);
-          color: #eafff2;
-          min-height: 100vh;
-        }
-
-        .dashboard-container {
-             padding: 20px;
-             font-family: Inter, system-ui, Arial;
-        }
-
-        .header {
-          font-size: 22px;
-          font-weight: 800;
-          margin-bottom: 16px;
-        }
-
-        .grid {
-          display: grid;
-          grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-          gap: 12px;
-          margin-bottom: 20px;
-        }
-
-        .card {
-          background: linear-gradient(180deg, #06281a, #041a11);
-          border-radius: 14px;
-          padding: 16px;
-          box-shadow: 0 0 0 1px rgba(51,255,153,0.15), 0 10px 30px rgba(0,0,0,.7);
-        }
-
-        .kpi-title {
-          font-size: 12px;
-          color: var(--muted);
-        }
-
-        .kpi-value {
-          font-size: 26px;
-          font-weight: 800;
-          margin-top: 6px;
-          color: var(--accent);
-        }
-
-        .chart-card {
-          margin-bottom: 20px;
-        }
-
-        canvas {
-          width: 100%;
-          height: 220px;
-        }
-
-        table {
-          width: 100%;
-          border-collapse: collapse;
-          font-size: 13px;
-        }
-
-        th, td {
-          padding: 10px;
-          border-bottom: 1px solid rgba(255,255,255,0.08);
-          text-align: left;
-        }
-
-        th {
-          color: var(--muted);
-          font-weight: 600;
-        }
-
-        .up { color: #3cff9c; }
-        .down { color: #ff6b6b; }
-      `}</style>
-
+    <div className="dashboard-body">
       <div className="dashboard-container">
         <div className="header">📊 Admin Dashboard</div>
 
@@ -189,7 +107,7 @@ export default function AdminDashboard() {
         {/* Chart */}
         <div className="card chart-card" style={{ minHeight: '220px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           {loading ? (
-            <div style={{ color: 'var(--muted)', fontSize: '14px' }}>Loading real-time stats...</div>
+            <div style={{ color: '#8fbfb0', fontSize: '14px' }}>Loading real-time stats...</div>
           ) : (
             <canvas ref={canvasRef} id="chart"></canvas>
           )}
@@ -215,29 +133,30 @@ export default function AdminDashboard() {
                 const originalIndex = stats.length - 1 - i;
                 const prev = stats[originalIndex - 1];
                 const trendVal = prev && prev.visits > 0
-                  ? ((d.visits - prev.visits) / prev.visits * 100).toFixed(1)
-                  : "0.0";
+                  ? (((d.visits - prev.visits) / prev.visits) * 100).toFixed(1)
+                  : "0";
                 const isTrendUp = parseFloat(trendVal) >= 0;
-                const dayCR = d.visits > 0 ? ((d.clicks / d.visits) * 100).toFixed(1) : "0.0";
 
                 return (
                   <tr key={d.date}>
-                    <td>{d.date}</td>
-                    <td>{d.visits}</td>
-                    <td>{d.clicks}</td>
-                    <td>{dayCR}%</td>
+                    <td>{new Date(d.date).toLocaleDateString()}</td>
+                    <td>{d.visits.toLocaleString()}</td>
+                    <td>{d.clicks.toLocaleString()}</td>
+                    <td>{d.visits > 0 ? ((d.clicks / d.visits) * 100).toFixed(1) : "0"}%</td>
                     <td className={isTrendUp ? 'up' : 'down'}>
-                      {isTrendUp ? "↑" : "↓"} {Math.abs(parseFloat(trendVal))}%
+                      {isTrendUp ? '↑' : '↓'} {Math.abs(parseFloat(trendVal))}%
                     </td>
                   </tr>
-                )
+                );
               }) : (
-                <tr><td colSpan={5} style={{ textAlign: 'center', color: '#8fbfb0' }}>No data yet</td></tr>
+                <tr><td colSpan={5} style={{ textAlign: 'center', padding: '20px' }}>No stats available</td></tr>
               )}
             </tbody>
           </table>
         </div>
       </div>
-    </>
+    </div>
   );
+}
+
 }
