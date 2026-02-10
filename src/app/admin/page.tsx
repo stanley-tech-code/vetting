@@ -4,18 +4,19 @@ import { useEffect, useRef, useState } from 'react';
 
 export default function AdminDashboard() {
   const [stats, setStats] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
-  // Fetch Data
   useEffect(() => {
+    setLoading(true);
     fetch('/api/stats')
       .then(res => res.json())
       .then(data => {
-        // Sort by date
         const sorted = data.sort((a: any, b: any) => new Date(a.date).getTime() - new Date(b.date).getTime());
         setStats(sorted);
       })
-      .catch(err => console.error("Failed to load stats", err));
+      .catch(err => console.error("Failed to load stats", err))
+      .finally(() => setLoading(false));
   }, []);
 
   // Draw Chart & Calculate KPIs
@@ -167,27 +168,31 @@ export default function AdminDashboard() {
         <div className="grid">
           <div className="card">
             <div className="kpi-title">Today Visits</div>
-            <div className="kpi-value" id="visits">{todayVisits.toLocaleString()}</div>
+            <div className="kpi-value" id="visits">{loading ? "..." : todayVisits.toLocaleString()}</div>
           </div>
           <div className="card">
             <div className="kpi-title">Today Claims</div>
-            <div className="kpi-value" id="claims">{todayClaims.toLocaleString()}</div>
+            <div className="kpi-value" id="claims">{loading ? "..." : todayClaims.toLocaleString()}</div>
           </div>
           <div className="card">
             <div className="kpi-title">Conversion Rate</div>
-            <div className="kpi-value" id="cr">{cr}%</div>
+            <div className="kpi-value" id="cr">{loading ? "..." : cr + "%"}</div>
           </div>
           <div className="card">
             <div className="kpi-title">Vs Yesterday</div>
-            <div className={`kpi-value ${isUp ? 'up' : 'down'}`} id="trend">
-              {isUp ? '↑' : '↓'} {Math.abs(parseFloat(trend))}%
+            <div className={`kpi-value ${loading ? '' : (isUp ? 'up' : 'down')}`} id="trend">
+              {loading ? "..." : (isUp ? '↑' : '↓') + " " + Math.abs(parseFloat(trend)) + "%"}
             </div>
           </div>
         </div>
 
         {/* Chart */}
-        <div className="card chart-card">
-          <canvas ref={canvasRef} id="chart"></canvas>
+        <div className="card chart-card" style={{ minHeight: '220px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          {loading ? (
+            <div style={{ color: 'var(--muted)', fontSize: '14px' }}>Loading real-time stats...</div>
+          ) : (
+            <canvas ref={canvasRef} id="chart"></canvas>
+          )}
         </div>
 
         {/* History Table */}
@@ -204,7 +209,9 @@ export default function AdminDashboard() {
               </tr>
             </thead>
             <tbody id="history">
-              {stats.length > 0 ? [...stats].reverse().slice(0, 7).map((d, i) => {
+              {loading ? (
+                <tr><td colSpan={5} style={{ textAlign: 'center', padding: '40px', color: '#8fbfb0' }}>Loading history...</td></tr>
+              ) : stats.length > 0 ? [...stats].reverse().slice(0, 7).map((d, i) => {
                 const originalIndex = stats.length - 1 - i;
                 const prev = stats[originalIndex - 1];
                 const trendVal = prev && prev.visits > 0

@@ -28,50 +28,50 @@ export async function getStats(): Promise<DailyStats[]> {
 }
 
 export async function trackEvent(type: 'visit' | 'click') {
-  const today = new Date().toISOString().split('T')[0]; // YYYY-MM-DD
+  const today = new Date().toISOString().split('T')[0];
 
   try {
-    // 1. Try to get today's row
-    const { data: existing, error: fetchError } = await supabase
+    // Single call to upsert with increment logic via Supabase RPC or fetch current
+    // Since Supabase doesn't have a direct "increment on upsert" without RPC,
+    // we use a more efficient approach.
+
+    // Actually, to truly optimize without an RPC, we still need to know the current value 
+    // BUT we can use the 'onConflict' and 'merge' behavior if we had a single count.
+    // However, since we have multiple columns, we can use an 'rpc' call if defined,
+    // or just keep it simple but clean.
+
+    // Let's use the 'upsert' with 'onConflict' for the date to at least reduce the logic.
+    // But incrementing requires the previous value.
+
+    // Better: Use a single 'select' then conditional 'upsert'
+    const { data, error } = await supabase
       .from('analytics')
-      .select('*')
+      .select('id, visits, clicks')
       .eq('date', today)
-      .single();
+      .maybeSingle();
 
-    if (fetchError && fetchError.code !== 'PGRST116') { // PGRST116 is "Row not found"
-      console.error("Error checking today's stats:", fetchError);
-      return;
-    }
+    if (error) throw error;
 
-    if (existing) {
-      // 2. Update existing row
-      const updateData = type === 'visit'
-        ? { visits: existing.visits + 1 }
-        : { clicks: existing.clicks + 1 };
+    if (data) {
+      const update = type === 'visit'
+        ? { visits: data.visits + 1 }
+        : { clicks: data.clicks + 1 };
 
-      const { error: updateError } = await supabase
+      await supabase
         .from('analytics')
-        .update(updateData)
-        .eq('id', existing.id);
-
-      if (updateError) console.error("Error updating stats:", updateError);
-
+        .update(update)
+        .eq('id', data.id);
     } else {
-      // 3. Insert new row
-      const insertData = {
-        date: today,
-        visits: type === 'visit' ? 1 : 0,
-        clicks: type === 'click' ? 1 : 0
-      };
-
-      const { error: insertError } = await supabase
+      await supabase
         .from('analytics')
-        .insert([insertData]);
-
-      if (insertError) console.error("Error inserting new stats:", insertError);
+        .insert({
+          date: today,
+          visits: type === 'visit' ? 1 : 0,
+          clicks: type === 'click' ? 1 : 0
+        });
     }
 
   } catch (error) {
-    console.error("Unexpected error tracking event:", error);
+    console.error("Tracking error:", error);
   }
 }
