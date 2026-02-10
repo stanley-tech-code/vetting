@@ -298,6 +298,108 @@ body {
   background-clip: text;
 }
 
+/* Interactive Graph Enhancements */
+.range-picker {
+  display: flex;
+  gap: 4px;
+  background: rgba(0, 0, 0, 0.3);
+  padding: 4px;
+  border-radius: 8px;
+}
+
+.range-picker button {
+  background: transparent;
+  border: none;
+  color: #8fbfb0;
+  padding: 4px 12px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 600;
+  transition: all 0.2s;
+}
+
+.range-picker button:hover {
+  background: rgba(51, 255, 153, 0.1);
+}
+
+.range-picker button.active {
+  background: #33ff99;
+  color: #020b08;
+}
+
+.chart-header {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 12px;
+}
+
+.legend {
+  font-size: 11px;
+  color: #8fbfb0;
+  display: flex;
+  align-items: center;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+  margin-right: 6px;
+}
+
+.dot.visits {
+  background: #33ff99;
+  box-shadow: 0 0 10px rgba(51, 255, 153, 0.4);
+}
+
+.dot.clicks {
+  background: #00b3ff;
+  box-shadow: 0 0 10px rgba(0, 179, 255, 0.4);
+}
+
+.loading-overlay {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 220px;
+  color: #8fbfb0;
+  font-size: 14px;
+}
+
+.chart-tooltip {
+  position: absolute;
+  background: rgba(6, 40, 26, 0.9);
+  border: 1px solid rgba(51, 255, 153, 0.3);
+  padding: 12px;
+  border-radius: 12px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+  z-index: 100;
+  backdrop-filter: blur(8px);
+  min-width: 140px;
+}
+
+.tooltip-date {
+  font-size: 11px;
+  color: #8fbfb0;
+  margin-bottom: 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  padding-bottom: 4px;
+}
+
+.tooltip-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  margin: 4px 0;
+}
+
+.tooltip-row strong {
+  color: #33ff99;
+}
+
 .lander-amount {
   background: linear-gradient(135deg, #00ff88, #ff6b8a);
   -webkit-background-clip: text;

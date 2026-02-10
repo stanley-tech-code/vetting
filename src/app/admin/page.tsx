@@ -5,6 +5,8 @@ import { useEffect, useRef, useState } from 'react';
 export default function AdminDashboard() {
   const [stats, setStats] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [range, setRange] = useState<'7d' | '30' | 'all'>('7d');
+  const [hoverData, setHoverData] = useState<any | null>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -19,42 +21,120 @@ export default function AdminDashboard() {
       .finally(() => setLoading(false));
   }, []);
 
-  // Draw Chart & Calculate KPIs
+  // Processed stats based on range
+  const filteredStats = stats.slice(range === '7d' ? -7 : range === '30' ? -30 : 0);
+
+  // Draw Chart
   useEffect(() => {
-    if (!canvasRef.current || stats.length === 0) return;
+    if (!canvasRef.current || filteredStats.length === 0) return;
 
     const canvas = canvasRef.current;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    // Resize canvas
+    // High DPI Canvas setup
+    const dpr = window.devicePixelRatio || 1;
     const container = canvas.parentElement;
-    canvas.width = container ? container.offsetWidth : 600;
-    canvas.height = 220;
+    const width = container ? container.offsetWidth : 600;
+    const height = 220;
+    canvas.width = width * dpr;
+    canvas.height = height * dpr;
+    canvas.style.width = width + 'px';
+    canvas.style.height = height + 'px';
+    ctx.scale(dpr, dpr);
 
-    const maxVisits = Math.max(...stats.map(d => d.visits), 10); // Min 10 to avoid div by zero issues
-    const padding = 30;
+    const padding = { top: 20, right: 30, bottom: 40, left: 40 };
+    const chartWidth = width - padding.left - padding.right;
+    const chartHeight = height - padding.top - padding.bottom;
 
-    function drawLine(points: number[], color: string) {
-      if (!ctx) return;
-      ctx.beginPath();
-      points.forEach((p, i) => {
-        const x = padding + i * ((canvas.width - padding * 2) / (Math.max(points.length - 1, 1)));
-        const y = canvas.height - padding - (p / maxVisits) * (canvas.height - padding * 2);
-        i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
-      });
-      ctx.strokeStyle = color;
-      ctx.lineWidth = 2;
-      ctx.stroke();
+    const maxVal = Math.max(...filteredStats.map(d => Math.max(d.visits, d.clicks)), 10);
+
+    function getPos(index: number, value: number) {
+      const x = padding.left + (index * (chartWidth / (Math.max(filteredStats.length - 1, 1))));
+      const y = height - padding.bottom - (value / maxVal) * chartHeight;
+      return { x, y };
     }
 
-    // Clear
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    function drawSmoothedLine(dataKeys: string[], color: string, gradientColor: string) {
+      if (!ctx) return;
 
-    drawLine(stats.map(d => d.visits), "#33ff99");
-    drawLine(stats.map(d => d.clicks), "#00b3ff");
+      // 1. Draw Area Gradient
+      ctx.beginPath();
+      const first = getPos(0, filteredStats[0][dataKeys[0]]);
+      ctx.moveTo(padding.left, height - padding.bottom);
+      ctx.lineTo(first.x, first.y);
 
-  }, [stats]);
+      for (let i = 0; i < filteredStats.length - 1; i++) {
+        const p0 = getPos(i, filteredStats[i][dataKeys[0]]);
+        const p1 = getPos(i + 1, filteredStats[i + 1][dataKeys[0]]);
+        const cpX = (p0.x + p1.x) / 2;
+        ctx.bezierCurveTo(cpX, p0.y, cpX, p1.y, p1.x, p1.y);
+      }
+
+      ctx.lineTo(width - padding.right, height - padding.bottom);
+      ctx.closePath();
+
+      const grad = ctx.createLinearGradient(0, padding.top, 0, height - padding.bottom);
+      grad.addColorStop(0, gradientColor + "44");
+      grad.addColorStop(1, gradientColor + "00");
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      // 2. Draw Stroke
+      ctx.beginPath();
+      ctx.moveTo(first.x, first.y);
+      for (let i = 0; i < filteredStats.length - 1; i++) {
+        const p0 = getPos(i, filteredStats[i][dataKeys[0]]);
+        const p1 = getPos(i + 1, filteredStats[i + 1][dataKeys[0]]);
+        const cpX = (p0.x + p1.x) / 2;
+        ctx.bezierCurveTo(cpX, p0.y, cpX, p1.y, p1.x, p1.y);
+      }
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 3;
+      ctx.lineCap = 'round';
+      ctx.stroke();
+
+      // 3. Draw Dots
+      filteredStats.forEach((d, i) => {
+        const p = getPos(i, d[dataKeys[0]]);
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 4, 0, Math.PI * 2);
+        ctx.fillStyle = "#02130c";
+        ctx.fill();
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      });
+    }
+
+    // Clear and draw grid
+    ctx.clearRect(0, 0, width, height);
+
+    // Y-Axis labels
+    ctx.fillStyle = "#8fbfb0";
+    ctx.font = "10px Inter";
+    ctx.fillText(maxVal.toString(), 5, padding.top + 5);
+    ctx.fillText((maxVal / 2).toFixed(0), 5, padding.top + chartHeight / 2 + 5);
+
+    drawSmoothedLine(['visits'], "#33ff99", "#33ff99");
+    drawSmoothedLine(['clicks'], "#00b3ff", "#00b3ff");
+
+  }, [filteredStats, range]);
+
+  // Handle Mouse Move for Tooltip
+  const handleMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    if (filteredStats.length === 0 || !canvasRef.current) return;
+    const rect = canvasRef.current.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+
+    const padding = { left: 40, right: 30 };
+    const chartWidth = rect.width - padding.left - padding.right;
+    const index = Math.round(((x - padding.left) / chartWidth) * (filteredStats.length - 1));
+
+    if (index >= 0 && index < filteredStats.length) {
+      setHoverData({ ...filteredStats[index], x: e.clientX, y: e.clientY });
+    }
+  };
 
   // KPIs
   const todayStr = new Date().toISOString().split('T')[0];
@@ -78,12 +158,20 @@ export default function AdminDashboard() {
   const isUp = parseFloat(trend) >= 0;
 
   return (
-    <div className="dashboard-body">
+    <div className="dashboard-body" onMouseLeave={() => setHoverData(null)}>
       <div className="dashboard-container">
-        <div className="header">📊 Admin Dashboard</div>
+        <div className="header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <span>📊 Admin Dashboard</span>
+          <div className="range-picker">
+            <button className={range === '7d' ? 'active' : ''} onClick={() => setRange('7d')}>7D</button>
+            <button className={range === '30' ? 'active' : ''} onClick={() => setRange('30')}>30D</button>
+            <button className={range === 'all' ? 'active' : ''} onClick={() => setRange('all')}>All</button>
+          </div>
+        </div>
 
         {/* KPI Cards */}
         <div className="grid">
+          {/* ... (keep existing KPI cards) */}
           <div className="card">
             <div className="kpi-title">Today Visits</div>
             <div className="kpi-value" id="visits">{loading ? "..." : todayVisits.toLocaleString()}</div>
@@ -105,17 +193,36 @@ export default function AdminDashboard() {
         </div>
 
         {/* Chart */}
-        <div className="card chart-card" style={{ minHeight: '220px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <div className="card chart-card" style={{ minHeight: '260px', position: 'relative' }}>
+          <div className="chart-header">
+            <div className="legend">
+              <span className="dot visits"></span> Visits
+              <span className="dot clicks" style={{ marginLeft: '12px' }}></span> Claims
+            </div>
+          </div>
           {loading ? (
-            <div style={{ color: '#8fbfb0', fontSize: '14px' }}>Loading real-time stats...</div>
+            <div className="loading-overlay">Loading real-time stats...</div>
           ) : (
-            <canvas ref={canvasRef} id="chart"></canvas>
+            <canvas ref={canvasRef} id="chart" onMouseMove={handleMouseMove}></canvas>
+          )}
+
+          {/* Tooltip */}
+          {hoverData && (
+            <div className="chart-tooltip" style={{ top: 60, left: '50%', transform: 'translateX(-50%)' }}>
+              <div className="tooltip-date">{new Date(hoverData.date).toLocaleDateString()}</div>
+              <div className="tooltip-row">
+                <span>Visits:</span> <strong>{hoverData.visits}</strong>
+              </div>
+              <div className="tooltip-row">
+                <span>Claims:</span> <strong>{hoverData.clicks}</strong>
+              </div>
+            </div>
           )}
         </div>
 
         {/* History Table */}
         <div className="card">
-          <h3>History Log (Last 7 Days)</h3>
+          <h3>History Log</h3>
           <table>
             <thead>
               <tr>
@@ -129,9 +236,9 @@ export default function AdminDashboard() {
             <tbody id="history">
               {loading ? (
                 <tr><td colSpan={5} style={{ textAlign: 'center', padding: '40px', color: '#8fbfb0' }}>Loading history...</td></tr>
-              ) : stats.length > 0 ? [...stats].reverse().slice(0, 7).map((d, i) => {
-                const originalIndex = stats.length - 1 - i;
-                const prev = stats[originalIndex - 1];
+              ) : filteredStats.length > 0 ? [...filteredStats].reverse().slice(0, 10).map((d, i) => {
+                const originalIndex = filteredStats.length - 1 - i;
+                const prev = filteredStats[originalIndex - 1];
                 const trendVal = prev && prev.visits > 0
                   ? (((d.visits - prev.visits) / prev.visits) * 100).toFixed(1)
                   : "0";
